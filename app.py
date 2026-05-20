@@ -6,13 +6,14 @@ import os
 app = Flask(__name__)
 CORS(app)
 
+# koneksi database
 def connect_db():
     conn = sqlite3.connect('studio.db')
     conn.row_factory = sqlite3.Row
     return conn
 
+# init database
 conn = connect_db()
-
 conn.execute("""
 CREATE TABLE IF NOT EXISTS booking (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -24,26 +25,20 @@ CREATE TABLE IF NOT EXISTS booking (
     status_bayar TEXT
 )
 """)
-
 conn.commit()
 
 @app.route('/')
 def home():
-    return "Melodia Space Backend Running 🚀"
+    return "Backend Melodia Space Running 🚀"
 
+# GET booking
 @app.route('/api/booking', methods=['GET'])
 def get_booking():
-
     conn = connect_db()
-
-    data = conn.execute(
-        "SELECT * FROM booking ORDER BY id DESC"
-    ).fetchall()
+    data = conn.execute("SELECT * FROM booking ORDER BY id DESC").fetchall()
 
     hasil = []
-
     for x in data:
-
         hasil.append({
             "id": x["id"],
             "nama": x["nama"],
@@ -56,82 +51,55 @@ def get_booking():
 
     return jsonify(hasil)
 
+# POST booking (FIX AMAN - TIDAK ERROR)
 @app.route('/api/booking', methods=['POST'])
 def add_booking():
-
     data = request.json
 
     conn = connect_db()
 
+    nama = data.get("nama")
+    tanggal = data.get("tanggal")
+    jam = data.get("jam")
+    studio = data.get("studio", "Studio 1")
+    metode_bayar = data.get("metode_bayar", "Cash")
+
     cek = conn.execute(
         """
         SELECT * FROM booking
-        WHERE tanggal=?
-        AND jam=?
-        AND studio=?
+        WHERE tanggal=? AND jam=? AND studio=?
         """,
-        (
-            data['tanggal'],
-            data['jam'],
-            data['studio']
-        )
+        (tanggal, jam, studio)
     ).fetchone()
 
     if cek:
-
-        return jsonify({
-            "message":"Jadwal sudah dibooking"
-        }), 400
+        return jsonify({"message": "Jadwal sudah dibooking"}), 400
 
     status = "Belum Bayar"
-
-    if data['metode_bayar'] != "Cash":
+    if metode_bayar != "Cash":
         status = "Lunas"
 
     conn.execute(
         """
         INSERT INTO booking
-        (
-        nama,
-        tanggal,
-        jam,
-        studio,
-        metode_bayar,
-        status_bayar
-        )
-        VALUES (?,?,?,?,?,?)
+        (nama, tanggal, jam, studio, metode_bayar, status_bayar)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (
-            data['nama'],
-            data['tanggal'],
-            data['jam'],
-            data['studio'],
-            data['metode_bayar'],
-            status
-        )
+        (nama, tanggal, jam, studio, metode_bayar, status)
     )
 
     conn.commit()
 
-    return jsonify({
-        "message":"Booking berhasil"
-    })
+    return jsonify({"message": "Booking berhasil"})
 
+# DELETE booking
 @app.route('/api/booking/<int:id>', methods=['DELETE'])
 def hapus_booking(id):
-
     conn = connect_db()
-
-    conn.execute(
-        "DELETE FROM booking WHERE id=?",
-        (id,)
-    )
-
+    conn.execute("DELETE FROM booking WHERE id=?", (id,))
     conn.commit()
 
-    return jsonify({
-        "message":"Booking dibatalkan"
-    })
+    return jsonify({"message": "Booking dibatalkan"})
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
